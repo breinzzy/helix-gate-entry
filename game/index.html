@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HELIX GATE — The Last Survey</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;background:#04060f;overflow:hidden;font-family:"Segoe UI",Verdana,Arial,sans-serif;color:#dfe9ff}
+  #c{position:fixed;inset:0;display:block}
+  .hud{position:fixed;z-index:5;pointer-events:none;text-shadow:0 1px 3px #000}
+  #topbar{top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:8px 10px;background:linear-gradient(180deg,rgba(2,6,20,.88),rgba(2,6,20,.45) 70%,transparent);font-size:13px;white-space:nowrap}
+  #topbar b{color:#ffd76a}
+  #topbar .title{font-size:15px;font-weight:800;letter-spacing:1px;color:#fff;white-space:nowrap}
+  #topbar .title span{color:#6fd7ff}
+  .pill{border:1px solid rgba(140,190,255,.45);border-radius:20px;padding:2px 8px;background:rgba(8,18,44,.65);white-space:nowrap}
+  .pill.warn{border-color:#ff5d5d;color:#ffb0b0}
+  #objectives{top:64px;left:14px;width:300px;background:rgba(4,10,28,.72);border:1px solid rgba(110,180,255,.35);border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.45}
+  #objectives h2{margin:0 0 6px;font-size:13px;letter-spacing:2px;color:#6fd7ff}
+  #objectives .done{color:#7dff9e;text-decoration:line-through}
+  #objectives .next{color:#ffd76a}
+  #log{top:64px;right:14px;width:330px;background:rgba(4,10,28,.72);border:1px solid rgba(110,180,255,.35);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5}
+  #log h2{margin:0 0 6px;font-size:13px;letter-spacing:2px;color:#6fd7ff}
+  #log div{margin-bottom:6px}
+  #log .t{color:#ffd76a}
+  #hint{bottom:12px;left:14px;font-size:13px;background:rgba(4,10,28,.66);border-radius:8px;padding:8px 11px;line-height:1.55;border:1px solid rgba(110,180,255,.25)}
+  #hint b{color:#9fe8ff}
+  #banner{top:17%;left:0;right:0;text-align:center;display:none}
+  #banner h1{font-size:52px;margin:0;letter-spacing:8px;color:#fff}
+  #banner p{font-size:18px;color:#bfe3ff;margin:8px 0 0}
+  #banner .sub{font-size:14px;color:#ffd76a;letter-spacing:3px}
+  #toast{bottom:64px;left:50%;transform:translateX(-50%);font-size:16px;background:rgba(6,16,40,.85);border:1px solid #6fd7ff;border-radius:8px;padding:9px 16px;display:none}
+  #map{position:fixed;right:14px;bottom:12px;z-index:5;border:1px solid rgba(110,180,255,.4);border-radius:8px;background:rgba(3,8,22,.8)}
+  #endcard{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:rgba(2,5,16,.72)}
+  #endcard .card{background:#071230;border:1px solid #6fd7ff;border-radius:14px;padding:28px 34px;max-width:560px;text-align:center}
+  #endcard h1{margin:0 0 8px;font-size:30px;letter-spacing:3px}
+  #endcard p{font-size:15px;line-height:1.6;color:#cfe4ff}
+  #endcard .score{font-size:22px;color:#ffd76a;margin:10px 0}
+  #endcard button{pointer-events:auto;font-size:16px;padding:10px 22px;border-radius:8px;border:1px solid #6fd7ff;background:#0b2a55;color:#fff;cursor:pointer}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud" id="topbar">
+  <span class="title">HELIX GATE <span>// THE LAST SURVEY</span></span>
+  <span class="pill">⏱ GATE CLOSES IN <b id="h-clock">12:00</b></span>
+  <span class="pill">⛽ FUEL <b id="h-fuel">100%</b></span>
+  <span class="pill" id="pill-hull">🛡 HULL <b id="h-hull">100%</b></span>
+  <span class="pill">📦 CARGO <b id="h-cargo">0 / 120</b></span>
+  <span class="pill">◈ CREDITS <b id="h-credits">0</b></span>
+  <span class="pill">🔭 SURVEY <b id="h-survey">0 / 6</b></span>
+</div>
+<div class="hud" id="objectives">
+  <h2>◈ SURVEY CONTRACT — KESTREL</h2>
+  <div id="obj-list"></div>
+  <div style="margin-top:8px;color:#9fb8dd">Pilot <b style="color:#fff">Mara Voss</b> · last shift before Helix Gate is decommissioned. Chart all 6 sites, then dock home.</div>
+</div>
+<div class="hud" id="log">
+  <h2>▤ SHIP'S LOG — WHAT WAS FOUND</h2>
+  <div id="log-list"><div>— No findings yet. Fly to a marked site and press <b>E</b> to scan.</div></div>
+</div>
+<div class="hud" id="hint"><b>W A S D</b> thrust &amp; turn · <b>Mouse</b> drag to look · <b>Click a site</b> autopilot · <b>E</b> scan / mine · <b>Space</b> brake · <b>R</b> restart</div>
+<canvas id="map" width="220" height="220"></canvas>
+<div class="hud" id="banner"><h1 id="banner-h">HELIX GATE</h1><p id="banner-p"></p><div class="sub" id="banner-s"></div></div>
+<div class="hud" id="toast"></div>
+<div id="endcard"><div class="card">
+  <h1 id="end-title">SURVEY COMPLETE</h1>
+  <p id="end-text"></p>
+  <div class="score" id="end-score"></div>
+  <button id="end-btn" onclick="location.reload()">FLY AGAIN (R)</button>
+</div></div>
+<script src="./lib/three.bundle.min.js"></script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
