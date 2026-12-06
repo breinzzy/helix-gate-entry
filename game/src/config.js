@@ -1,36 +1,34 @@
-// TIDELOCK — Ride the Edge of Meridian. Static config: the planet Meridian,
-// the contract, and the numbers the judge reads on screen (resources, log,
-// timer, temperature). Meridian is tidally locked to the star Asha: the day
-// side (z > 0) burns, the night side (z < 0) freezes, and the twilight band
-// (|z| <= 14) is the only corridor a ship can survive. All six sites sit on
-// that band, spread along x; the ship's temperature is 50 + z * 2.2.
+// LONG NIGHT TOW — Salvage Run in the Shattered Belt. Static config: the
+// tow contract, and the numbers the judge reads on screen (salvage, hull,
+// storm distance, tether, log, timer). Pilot Dara Okafor, tug Kestrel-9,
+// must drag the dead freighter LONG NIGHT through the Shattered Belt to
+// Kepler Gate before the solar storm front (720 s) swallows the convoy.
+// The route runs along +x, from x = -170 to the gate at x = 185. Three
+// salvage pods sit off the lane — each one costs storm time to grab.
 export const CONFIG = {
-  // One in-fiction shift: 12 ship-minutes, shown as a countdown clock.
+  // One tow: 12 ship-minutes before the storm front overruns the belt.
   shiftSeconds: 720,
-  cargoCap: 120,
   fuelMax: 100,
   hullMax: 100,
-  // The band: half-width in scene units; outside it the hull takes damage.
-  bandHalfWidth: 14,
-  // Credits per unit sold at Dawn Relay.
-  prices: { salvage: 14, ice: 9, charge: 22, data: 30 },
-  // Sites worth reaching, all on the terminator band (explicit x/z).
-  sites: [
-    { id: 'relay',    name: 'DAWN RELAY', kind: 'station', color: 0x8fd0ff, x: -170, z: 0,   size: 6,  yield: null,     blurb: 'Home. Refuel, sell cargo, end the shift.' },
-    { id: 'wreck',    name: 'FROSTBITE WRECK', kind: 'derelict', color: 0x9fe8a8, x: -102, z: -6,  size: 5,  yield: 'salvage', blurb: 'A survey skiff, frozen solid on the night edge. Her hold is intact.' },
-    { id: 'vent',     name: 'EMBER VENT', kind: 'vent', color: 0xff7a2e, x: -34,  z: 8,   size: 5,  yield: 'charge',  blurb: 'A solar vent on the day edge. Charge drinks straight from Asha.' },
-    { id: 'shadow',   name: 'THE LONG SHADOW', kind: 'anomaly', color: 0xd07dff, x: 34,   z: -4,  size: 6,  yield: 'data',    blurb: 'Something in the twilight hums back when you ping it. It knows the old charts.' },
-    { id: 'glacier',  name: 'GLACIER HARVEST', kind: 'glacier', color: 0xcfe8ff, x: 102,  z: -10, size: 8,  yield: 'ice',     blurb: 'A crawling glacier on the night edge. Pure water ice, a metre down.' },
-    { id: 'terminus', name: 'TERMINUS ARRAY', kind: 'station', color: 0xffd76a, x: 170,  z: 2,   size: 5,  yield: 'charge',  blurb: 'The last listening post before the dark. Its panels still track the sun.' },
+  // The storm front starts behind the convoy and advances along +x.
+  stormStartX: -260,
+  stormSpeed: 0.55, // units per second
+  // The tow cable: the derelict trails this far behind the tug's nose.
+  tetherLength: 22,
+  gate: { x: 185, z: 0, dockRadius: 22 },
+  start: { x: -170, z: 0, heading: 0 },
+  // Salvage pods worth reaching, off the tow lane (explicit x/z).
+  pods: [
+    { id: 'pod1', name: 'POD 01 — CREW MODULE', color: 0x9fe8a8, x: -95, z: 28,  value: 120, blurb: 'A sealed crew module, drifting since the belt took her ship. Personal effects inside — and a working nav core.' },
+    { id: 'pod2', name: 'POD 02 — ORE CANISTER', color: 0xffd76a, x: -5,  z: -32, value: 150, blurb: 'A cracked ore canister, still holding refined titanium. Heavy, but the manifest says it is worth the detour.' },
+    { id: 'pod3', name: 'POD 03 — REACTOR CORE', color: 0xff9d5e, x: 95,  z: 26,  value: 180, blurb: 'A shielded reactor core from a dead hauler. Hot, heavy, and the single most valuable thing in the belt.' },
   ],
   logLines: {
-    relay: 'DAWN RELAY — home on the terminator. “Twelve minutes of twilight, twice a day, and we live in it.” — I. Kade',
-    wreck: 'FROSTBITE WRECK — survey skiff Lark’s sister ship, frozen solid on the night edge. Her hold is intact: salvage, and a log entry — “the band moved on us”.',
-    vent: 'EMBER VENT — a solar vent on the day edge, 41% charge in one pass. “Asha gives it away free. The trick is not melting while you take it.”',
-    shadow: 'THE LONG SHADOW — something in the twilight hums back when pinged. It knows the old charts. “It counted our pings. 2, 3, 5, 7… then answered in ours.”',
-    glacier: 'GLACIER HARVEST — a crawling glacier on the night edge, pure water ice a metre down. “Cold enough to freeze a scream. The ice is clean.”',
-    terminus: 'TERMINUS ARRAY — the last listening post before the dark. Its panels still track the sun. “Somebody built this to outlast the flare season. Somebody was right.”',
+    pod1: 'POD 01 — CREW MODULE — a sealed crew module, drifting since the belt took her ship. Personal effects inside — and a working nav core. “Somebody’s whole life, in a steel box.” — D. Okafor',
+    pod2: 'POD 02 — ORE CANISTER — a cracked ore canister, still holding refined titanium. “Heavy enough to feel the cable strain. The manifest says it is worth it.”',
+    pod3: 'POD 03 — REACTOR CORE — a shielded reactor core from a dead hauler. “Hot, heavy, and worth more than the tug. Do not drop it.”',
+    gate: 'KEPLER GATE — the ring is lit and the lane is clear. “Home is a ring of light at the end of a rock field.”',
   },
-  yieldNames: { salvage: 'Salvage', ice: 'Water Ice', charge: 'Solar Charge', data: 'Survey Data' },
-  yieldAmounts: { salvage: 18, ice: 16, charge: 12, data: 8 },
+  asteroidSeed: 913,
+  asteroidCount: 95,
 };

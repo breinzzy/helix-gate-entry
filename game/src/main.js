@@ -1,7 +1,7 @@
-// TIDELOCK — main loop: boots the scene, runs the world, paints the HUD
-// (top bar with temperature, objectives, ship's log, minimap) and serves
-// ?shot= presets so screenshots show the real game in late, high-stakes
-// states.
+// LONG NIGHT TOW — main loop: boots the scene, runs the world, paints
+// the HUD (top bar with storm distance and tether, tow contract, ship's
+// log, route minimap) and serves ?shot= presets so screenshots show the
+// real game in late, high-stakes states.
 import { World } from './world.js';
 import { Scene3D } from './scene3d.js';
 import { Input } from './input.js';
@@ -19,7 +19,7 @@ const sfx = new Sfx();
 const $ = (id) => document.getElementById(id);
 const toastEl = $('toast'), bannerEl = $('banner');
 
-let lastSurvey = 0, lastHull = 100, shownEnd = false;
+let lastPods = 0, lastHull = 100, shownEnd = false;
 let bannerUntil = 0;
 
 function toast(text) {
@@ -34,17 +34,18 @@ function showBanner(h, p, s) {
 
 function renderObjectives() {
   const el = $('obj-list');
-  const items = CONFIG.sites.filter((s) => s.id !== 'relay').map((s) => {
-    const done = world.surveyed.has(s.id);
-    const cls = done ? 'done' : (world.nearSite && world.nearSite.id === s.id ? 'next' : '');
-    return `<div class="${cls}">${done ? '✓' : '○'} ${s.name}</div>`;
-  });
-  items.push(`<div class="${world.surveyCount >= 5 ? 'next' : ''}">${world.surveyCount >= 5 ? '➤' : '○'} DOCK AT DAWN RELAY — sell, refuel, file the survey</div>`);
+  const items = [];
+  items.push(`<div class="${world.over && world.won ? 'done' : 'next'}">➤ TOW <b>LONG NIGHT</b> TO KEPLER GATE — ${Math.round(Math.hypot(CONFIG.gate.x - world.derelict.x, CONFIG.gate.z - world.derelict.z))} UNITS TO GO</div>`);
+  for (const p of world.pods) {
+    const done = world.podsFound.has(p.id);
+    const cls = done ? 'done' : (world.nearPod && world.nearPod.id === p.id ? 'next' : '');
+    items.push(`<div class="${cls}">${done ? '✓' : '○'} ${p.name} — ${p.value} salvage</div>`);
+  }
   el.innerHTML = items.join('');
 }
 function renderLog() {
   const el = $('log-list');
-  if (!world.log.length) { el.innerHTML = '<div>— No findings yet. Fly to a marked site and press <b>E</b> to scan.</div>'; return; }
+  if (!world.log.length) { el.innerHTML = '<div>— No findings yet. Grapple a salvage pod with <b>E</b>, or fly the tow to the gate.</div>'; return; }
   el.innerHTML = world.log.map((t) => `<div><span class="t">▸</span> ${t}</div>`).join('');
 }
 function renderHud() {
@@ -52,50 +53,60 @@ function renderHud() {
   $('h-fuel').textContent = `${Math.round(world.fuel)}%`;
   $('h-hull').textContent = `${Math.round(world.hull)}%`;
   $('pill-hull').classList.toggle('warn', world.hull < 35);
-  $('h-temp').textContent = `${Math.round(world.temp)}°`;
-  $('pill-temp').classList.toggle('warn', !world.inBand);
-  $('pill-temp').classList.toggle('cold', world.inBand && world.temp < 25);
-  $('h-cargo').textContent = `${world.cargoTotal} / ${CONFIG.cargoCap}`;
-  $('h-credits').textContent = world.credits;
-  $('h-survey').textContent = `${world.surveyCount} / 5`;
+  $('h-storm').textContent = `${Math.round(world.stormDist)}`;
+  $('pill-storm').classList.toggle('warn', world.stormDist < 40);
+  $('h-salvage').textContent = world.salvage;
+  $('h-pods').textContent = `${world.podsFound.size} / 3`;
+  const tether = $('h-tether');
+  tether.textContent = world.tetherSlack ? 'SLACK' : 'LOCKED';
+  $('pill-tether').classList.toggle('warn', world.tetherSlack);
   renderObjectives();
   renderLog();
   if (world.message && performance.now() < world.messageUntil) toast(world.message);
-  if (world.surveyCount > lastSurvey) { sfx.scan(); lastSurvey = world.surveyCount; if (world.surveyCount === 5) toast('All 5 sites charted — dock at Dawn Relay!'); }
-  if (world.hull < lastHull - 8) { sfx.alarm(); lastHull = world.hull; }
+  if (world.podsFound.size > lastPods) { sfx.scan(); lastPods = world.podsFound.size; }
+  if (world.hull < lastHull - 5) { sfx.alarm(); lastHull = world.hull; }
 }
 function renderMap() {
   const cv = $('map'), g = cv.getContext('2d');
-  const W = cv.width, C = W / 2, k = C / 200;
-  g.clearRect(0, 0, W, W);
-  g.fillStyle = 'rgba(3,8,22,0.85)'; g.fillRect(0, 0, W, W);
-  // Meridian: night half on top, day half at the bottom, band across the middle.
-  const R = 195 * k;
-  g.save();
-  g.beginPath(); g.arc(C, C, R, 0, Math.PI * 2); g.clip();
-  g.fillStyle = '#0a1230'; g.fillRect(C - R, C - R, R * 2, R * 2);
-  g.fillStyle = '#c64a12'; g.fillRect(C - R, C, R * 2, R);
-  g.fillStyle = 'rgba(110,215,255,0.9)'; g.fillRect(C - R, C - 2, R * 2, 4);
-  g.restore();
-  g.strokeStyle = 'rgba(90,140,220,0.5)';
-  g.beginPath(); g.arc(C, C, R, 0, Math.PI * 2); g.stroke();
-  for (const s of world.sites) {
-    const x = C + s.x * k, y = C + s.z * k;
-    g.fillStyle = world.surveyed.has(s.id) ? '#7dff9e' : '#cfe6ff';
-    g.beginPath(); g.arc(x, y, s.id === 'relay' ? 5 : 3.5, 0, Math.PI * 2); g.fill();
+  const W = cv.width, H = cv.height;
+  const kx = (x) => ((x + 220) / 440) * W;
+  const kz = (z) => ((z + 95) / 190) * H;
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = 'rgba(3,8,22,0.85)'; g.fillRect(0, 0, W, H);
+  // The belt: every rock as a grey dot.
+  g.fillStyle = 'rgba(150,150,150,0.55)';
+  for (const a of world.asteroids) g.fillRect(kx(a.x), kz(a.z), 1.6, 1.6);
+  // The storm front: a red wall advancing from the left (no text label —
+  // it would collide with the map title at the left edge).
+  g.fillStyle = 'rgba(255,80,20,0.9)';
+  g.fillRect(kx(world.stormX), 0, 3, H);
+  // Salvage pods: gold diamonds (green once grappled).
+  for (const p of world.pods) {
+    g.fillStyle = world.podsFound.has(p.id) ? '#7dff9e' : '#ffd76a';
+    const x = kx(p.x), y = kz(p.z);
+    g.beginPath(); g.moveTo(x, y - 4); g.lineTo(x + 4, y); g.lineTo(x, y + 4); g.lineTo(x - 4, y); g.closePath(); g.fill();
   }
-  const sx = C + world.ship.x * k, sy = C + world.ship.z * k;
+  // Kepler Gate: a green ring at the right edge.
+  g.strokeStyle = '#7dff9e'; g.lineWidth = 2;
+  g.beginPath(); g.arc(kx(CONFIG.gate.x), kz(CONFIG.gate.z), 8, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = '#7dff9e'; g.font = 'bold 9px Verdana';
+  g.fillText('GATE', kx(CONFIG.gate.x) - 24, kz(CONFIG.gate.z) - 11);
+  // The derelict (white bar) trailing the tug (orange arrow).
+  const dx = kx(world.derelict.x), dy = kz(world.derelict.z);
+  g.save(); g.translate(dx, dy); g.rotate(-world.derelict.heading);
+  g.fillStyle = '#e8d9a0'; g.fillRect(-7, -2, 14, 4); g.restore();
+  const sx = kx(world.ship.x), sy = kz(world.ship.z);
   g.save(); g.translate(sx, sy); g.rotate(-world.ship.heading);
   g.fillStyle = '#ff9d2e'; g.beginPath(); g.moveTo(7, 0); g.lineTo(-5, -4.5); g.lineTo(-5, 4.5); g.closePath(); g.fill(); g.restore();
-  g.fillStyle = '#9fb8dd'; g.font = '10px Verdana'; g.fillText('MERIDIAN — TERMINATOR', 6, 12);
-  if (world.nearSite) { g.fillStyle = '#ffd76a'; g.fillText('NEAR: ' + world.nearSite.name, 6, W - 8); }
+  g.fillStyle = '#9fb8dd'; g.font = '9px Verdana'; g.fillText('SHATTERED BELT', 8, 12);
+  if (world.nearPod) { g.fillStyle = '#ffd76a'; g.fillText('NEAR: ' + world.nearPod.name, 6, H - 8); }
 }
 
 function showEnd() {
   shownEnd = true;
-  $('end-title').textContent = world.won ? 'SURVEY COMPLETE' : 'SHIFT OVER';
+  $('end-title').textContent = world.won ? 'DOCKED AT KEPLER GATE' : 'TOW LOST';
   $('end-text').textContent = world.reason;
-  $('end-score').textContent = `SCORE ${world.score()}  ·  SURVEY ${world.surveyCount}/5  ·  CREDITS ${world.credits}  ·  HULL ${Math.round(world.hull)}%`;
+  $('end-score').textContent = `SCORE ${world.score()}  ·  SALVAGE ${world.salvage}  ·  TIME BONUS ${world.timeBonus}  ·  PODS ${world.podsFound.size}/3  ·  HULL ${Math.round(world.hull)}%`;
   $('endcard').style.display = 'flex';
   if (world.won) sfx.win();
 }
@@ -117,9 +128,8 @@ function frame(now) {
   if (click) {
     const id = scene.pickSite(click.x, click.y);
     if (id) {
-      const s = world.siteById(id);
       world.autopilot = id;
-      toast(`Autopilot engaged — ${s.name}`);
+      toast(id === 'gate' ? 'Autopilot engaged — Kepler Gate' : `Autopilot engaged — ${world.podById(id).name}`);
       sfx.blip(660, 0.1, 'sine', 0.05);
     }
   }
@@ -132,14 +142,14 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-// Boot: shot presets jump straight to a late, readable state for screenshots;
-// normal play opens with the title banner over the live band.
+// Boot: shot presets jump straight to a late, high-stakes state for screenshots;
+// normal play opens with the title banner over the live belt.
 if (shotMode) {
   applyShot(shotMode, world, scene);
-  if (shotMode === 'start') showBanner('TIDELOCK', 'Five sites on the twilight band. Home before Asha’s flare season.', 'PILOT ILYA KADE · SURVEY SKIFF LARK');
-  if (shotMode === 'end') { world.end(true, 'All five sites charted with time to spare. The last survey of Meridian is filed — and Ilya Kade flies home along the band.'); showEnd(); }
+  if (shotMode === 'start') showBanner('LONG NIGHT TOW', 'One dead freighter. One storm. One gate at the end of the rocks.', 'PILOT DARA OKAFOR · TUG KESTREL-9');
+  if (shotMode === 'end') { world.end(true, 'LONG NIGHT is through the ring with time to spare. Dara Okafor signs the tow off — and the belt keeps the rest.'); showEnd(); }
 } else {
-  showBanner('TIDELOCK', 'Five sites on the twilight band. Home before Asha’s flare season.', 'CLICK A SITE TO FLY THERE · PRESS E TO SCAN · STAY IN THE BAND');
+  showBanner('LONG NIGHT TOW', 'One dead freighter. One storm. One gate at the end of the rocks.', 'CLICK A POD OR THE GATE TO FLY THERE · PRESS E TO GRAPPLE · MIND THE ROCKS');
   bannerUntil = performance.now() + 5200;
 }
 renderHud();
