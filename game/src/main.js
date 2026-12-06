@@ -119,7 +119,10 @@ document.getElementById('c').addEventListener('pointerdown', () => sfx.ensure())
 
 let last = performance.now();
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  // Clamp dt at zero: under a virtual-time budget the first rAF
+  // timestamp can precede the one taken at boot, and a negative dt
+  // would run the world backwards and fling the camera to the far side.
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
   last = now;
   const drag = input.takeDrag();
   scene.camYaw -= drag.x * 0.004;

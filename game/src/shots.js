@@ -25,19 +25,27 @@ export function applyShot(mode, world, scene) {
   world.log = [];
   if (mode === 'start') {
     // Opening frame: cable locked, LONG NIGHT on the tow, the whole belt
-    // ahead, the storm a distant glow behind. Camera slid right (camYaw
-    // +0.45) so the tow line runs diagonally and both ships read.
+    // ahead, the storm a distant glow behind. Side view (camYaw +1.4,
+    // closer) so the tug reads off the freighter's bow — white nose,
+    // orange wing and burning thrusters against dark space, the gold
+    // cable between the two ships — instead of a speck on her hull.
     world.addLog('TOW ORDER — drag LONG NIGHT through the Shattered Belt to Kepler Gate. The storm front is already moving. “One tow, one storm, no second chances.” — D. Okafor');
     clearRocksNear(world, world.ship.x, world.ship.z, 14);
     clearRocksNear(world, world.derelict.x, world.derelict.z, 16);
     keepToast(world, 'Tether LOCKED — LONG NIGHT is on the cable. Kepler Gate: 377 units.');
     syncStorm(world);
-    scene.camYaw = 0.6; scene.camPitch = 0.55; scene.camDist = 58;
+    scene.camYaw = 1.4; scene.camPitch = 0.5; scene.camDist = 45;
+    scene.flameBoost = 0.9;
+    scene.snapCamera();
     return;
   }
   if (mode === 'play') {
     // Mid-belt: one pod grappled, closing on the second, rocks on both
-    // sides, the storm 110 behind and gaining.
+    // sides, the storm 89 behind and gaining. Close chase view: the tug
+    // and POD 02 fill the frame, the derelict's bow on the right. (A side
+    // view was tried: the storm wall is a 560-unit plane, so from the
+    // side it fills half the frame and buries the tug — the wall reads
+    // in the late shot instead, where the camera sits in its plane.)
     collectPod(world, 'pod1');
     world.timeLeft = 430; world.fuel = 89; world.hull = 88;
     world.ship.x = -11; world.ship.z = -24; world.ship.heading = 0.93; world.ship.speed = 0;
@@ -49,11 +57,15 @@ export function applyShot(mode, world, scene) {
     keepToast(world, '+120 salvage — POD 01 CREW MODULE grappled aboard. Fuel +25.');
     syncStorm(world);
     scene.camYaw = -0.6; scene.camPitch = 0.45; scene.camDist = 30;
+    scene.flameBoost = 0.9;
+    scene.snapCamera();
     return;
   }
   if (mode === 'late') {
     // Late game (the cover): two pods aboard, the gate in sight, the storm
-    // 57 behind, hull scarred to 62%, fuel at 28%.
+    // 57 behind, hull scarred to 62%, fuel at 28%. Wide side view: the
+    // lane runs left–right across the frame, the burning storm wall reads
+    // on the left edge and the gate glows dead centre.
     collectPod(world, 'pod1');
     collectPod(world, 'pod2');
     world.timeLeft = 96; world.fuel = 28; world.hull = 62;
@@ -63,10 +75,10 @@ export function applyShot(mode, world, scene) {
     clearRocksNear(world, world.ship.x, world.ship.z, 12);
     clearRocksNear(world, world.derelict.x, world.derelict.z, 14);
     keepToast(world, 'Storm front closing — 57 behind the convoy. Gate in sight.');
-    // Side view: the lane runs left–right across the frame, so the burning
-    // storm wall reads on the left edge and the gate glows on the right.
     syncStorm(world);
-    scene.camYaw = 1.6; scene.camPitch = 0.35; scene.camDist = 34;
+    scene.camYaw = 3.1; scene.camPitch = 0.48; scene.camDist = 39;
+    scene.flameBoost = 0.9;
+    scene.snapCamera();
     return;
   }
   if (mode === 'end') {
@@ -85,6 +97,7 @@ export function applyShot(mode, world, scene) {
     world.addLog(CONFIG.logLines.gate);
     syncStorm(world);
     scene.camYaw = 0.55; scene.camPitch = 0.5; scene.camDist = 48;
+    scene.snapCamera();
     return;
   }
 }

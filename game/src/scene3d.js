@@ -19,14 +19,22 @@ function canvasTexture(w, h, paint) {
   return tx;
 }
 function labelSprite(text, color = '#cfe6ff') {
-  const tx = canvasTexture(512, 64, (g, w, h) => {
+  // Size the pill to the text: the old fixed 512-wide canvas clipped long
+  // pod labels ("POD 01 — CREW MODULE — 120 SALVAGE" lost its P and E).
+  // Measure first, then paint on a canvas that fits the whole line.
+  const font = 'bold 26px Verdana, sans-serif';
+  const meas = document.createElement('canvas').getContext('2d');
+  meas.font = font;
+  const W = Math.max(256, Math.ceil(meas.measureText(text).width) + 40);
+  const tx = canvasTexture(W, 64, (g, w, h) => {
     g.fillStyle = 'rgba(2,8,24,0.62)'; g.fillRect(0, 0, w, h);
     g.strokeStyle = 'rgba(140,200,255,0.7)'; g.lineWidth = 2; g.strokeRect(1, 1, w - 2, h - 2);
-    g.fillStyle = color; g.font = 'bold 26px Verdana, sans-serif';
+    g.fillStyle = color; g.font = font;
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 1);
   });
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false }));
-  sp.scale.set(21, 2.6, 1);
+  sp.userData.aspect = W / 64;
+  sp.scale.set(2.6 * (W / 64), 2.6, 1);
   return sp;
 }
 // The nebula sky: one big sphere, painted with cloud blobs and stars.
@@ -191,6 +199,9 @@ export class Scene3D {
     this.raycaster = new THREE.Raycaster();
     this.pickables = [];
     this.camYaw = 0; this.camPitch = 0.42; this.camDist = 30;
+    // Shot presets may pin the thrusters on full burn so the tug reads
+    // at screenshot distance (0 = flames follow the ship's real speed).
+    this.flameBoost = 0;
     this.time = 0;
     this.buildLights();
     this.buildSky();
@@ -400,7 +411,7 @@ export class Scene3D {
     }));
     this.scene.add(this.embers);
     const label = labelSprite('STORM FRONT', '#ff9d5e');
-    label.position.set(this.world.stormX, 165, 0);
+    label.position.set(this.world.stormX, 60, 0); // mid-wall, so it reads from a side view
     label.name = 'stormLabel';
     this.stormLabel = label;
     this.scene.add(label);
@@ -522,6 +533,32 @@ export class Scene3D {
     this.tetherGlowB = new THREE.Sprite(new THREE.SpriteMaterial({ map: attachTx, transparent: true, depthWrite: false }));
     this.tetherGlowB.scale.set(2.5, 2.5, 1); this.scene.add(this.tetherGlowB);
   }
+  // Where the chase camera wants to be, from the ship's true forward
+  // vector: behind the tug, slid sideways by camYaw, looking 16 units
+  // ahead of the nose — so the tow lane, the gate and the next rock stay
+  // centred. Shared by the per-frame lerp and by snapCamera().
+  cameraTarget() {
+    const ship = this.world.ship;
+    const fwdX = Math.cos(ship.heading), fwdZ = -Math.sin(ship.heading);
+    const cp = this.camPitch, cd = this.camDist;
+    const rightX = Math.sin(ship.heading), rightZ = Math.cos(ship.heading);
+    const lat = this.camYaw * cd;
+    const cx = ship.x - fwdX * Math.cos(cp) * cd + rightX * lat;
+    const cz = ship.z - fwdZ * Math.cos(cp) * cd + rightZ * lat;
+    const cy = 2 + Math.sin(cp) * cd + 5;
+    return { pos: new THREE.Vector3(cx, cy, cz), look: new THREE.Vector3(ship.x + fwdX * 16, 2, ship.z + fwdZ * 16) };
+  }
+  // Put the camera exactly on its preset in one step. Screenshot runs
+  // under a virtual-time budget may execute only a handful of frames —
+  // and the first frame can even carry a negative dt — so a camera that
+  // only lerps from the origin never arrives, and labels hidden while
+  // it wanders stay hidden. Shot presets call this after setting
+  // camYaw/camPitch/camDist; the per-frame lerp then holds it there.
+  snapCamera() {
+    const t = this.cameraTarget();
+    this.camera.position.copy(t.pos);
+    this.camera.lookAt(t.look);
+  }
   pickSite(clientX, clientY) {
     const ndc = new THREE.Vector2((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.camera);
@@ -538,8 +575,9 @@ export class Scene3D {
     // Derelict trails on the cable.
     this.derelictMesh.position.set(w.derelict.x, 2 + Math.sin(time * 0.9 + 2) * 0.4, w.derelict.z);
     this.derelictMesh.rotation.y = w.derelict.heading;
-    // Engine flames breathe with speed; the glow pulses.
-    const thrust = Math.abs(ship.speed) / 26;
+    // Engine flames breathe with speed; the glow pulses. A shot preset
+    // may pin them on full burn so the tug reads at screenshot distance.
+    const thrust = Math.max(Math.abs(ship.speed) / 26, this.flameBoost || 0);
     for (const f of this.flames) {
       const s = 0.5 + thrust * 1.6 + Math.sin(time * 26) * 0.18;
       f.scale.set(1, Math.max(0.15, s), 1);
@@ -565,14 +603,9 @@ export class Scene3D {
     // Chase camera, built from the true forward vector: behind the tug,
     // slid sideways by camYaw, looking 16 units ahead of the nose — so
     // the tow lane, the gate and the next rock stay centred.
-    const cp = this.camPitch, cd = this.camDist;
-    const rightX = Math.sin(ship.heading), rightZ = Math.cos(ship.heading);
-    const lat = this.camYaw * cd;
-    const cx = ship.x - fwdX * Math.cos(cp) * cd + rightX * lat;
-    const cz = ship.z - fwdZ * Math.cos(cp) * cd + rightZ * lat;
-    const cy = 2 + Math.sin(cp) * cd + 5;
-    this.camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 5));
-    this.camera.lookAt(ship.x + fwdX * 16, 2, ship.z + fwdZ * 16);
+    const t = this.cameraTarget();
+    this.camera.position.lerp(t.pos, Math.min(1, dt * 5));
+    this.camera.lookAt(t.look);
     // The storm wall advances with the world, its texture crawling.
     this.stormWall.position.x = w.stormX;
     this.stormWall2.position.x = w.stormX - 14;
@@ -617,17 +650,31 @@ export class Scene3D {
       const label = g.getObjectByName('siteLabel');
       if (label) label.visible = !this.world.podsFound.has(g.userData.siteId);
     }
-    // Labels stay readable at any range and hide off-frame.
+    // Labels stay readable at any range and hide off-frame. Fixed text
+    // height, width follows each pill's aspect — a long pod label reads
+    // the same height as a short one, just wider, never clipped.
     const _v = new THREE.Vector3();
     const labelGroups = [...Object.values(this.podMeshes), this.gateMesh, this.derelictMesh];
     for (const g of labelGroups) {
       const label = g.getObjectByName('siteLabel');
-      if (!label || !label.visible) continue;
+      if (!label) continue;
+      // Non-pod labels reset each frame: one hidden while the camera
+      // was settling (or dragged off-frame) must be able to come back.
+      // Pod labels are reset by the beacon block above, from the set.
+      if (!String(g.userData.siteId || '').startsWith('pod')) label.visible = true;
+      if (!label.visible) continue;
       const d = this.camera.position.distanceTo(g.position);
-      const s = Math.max(9, Math.min(24, d * 0.3));
-      label.scale.set(s, s / 8, 1);
+      const hh = Math.max(1.125, Math.min(3, d * 0.0375));
+      label.scale.set(hh * (label.userData.aspect || 8), hh, 1);
       _v.copy(g.position).project(this.camera);
       if (_v.z >= 1 || Math.abs(_v.x) >= 0.92 || _v.y < -0.92 || _v.y > 0.92) label.visible = false;
+    }
+    // The storm label rides the wall, always facing the camera — scale
+    // it like the other labels so STORM FRONT reads from the side view.
+    {
+      const sd = this.camera.position.distanceTo(this.stormLabel.position);
+      const sh = Math.max(1.125, Math.min(3, sd * 0.0375));
+      this.stormLabel.scale.set(sh * (this.stormLabel.userData.aspect || 8), sh, 1);
     }
     // The storm label rides the wall, always facing the camera.
     this.stormLabel.lookAt(this.camera.position);
