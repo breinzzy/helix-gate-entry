@@ -1,6 +1,7 @@
-// HELIX GATE — main loop: boots the scene, runs the world, paints the HUD
-// (top bar, objectives, ship's log, minimap) and serves ?shot= presets so
-// screenshots show the real game in late, high-stakes states.
+// TIDELOCK — main loop: boots the scene, runs the world, paints the HUD
+// (top bar with temperature, objectives, ship's log, minimap) and serves
+// ?shot= presets so screenshots show the real game in late, high-stakes
+// states.
 import { World } from './world.js';
 import { Scene3D } from './scene3d.js';
 import { Input } from './input.js';
@@ -33,12 +34,12 @@ function showBanner(h, p, s) {
 
 function renderObjectives() {
   const el = $('obj-list');
-  const items = CONFIG.sites.filter((s) => s.id !== 'gate').map((s) => {
+  const items = CONFIG.sites.filter((s) => s.id !== 'relay').map((s) => {
     const done = world.surveyed.has(s.id);
     const cls = done ? 'done' : (world.nearSite && world.nearSite.id === s.id ? 'next' : '');
     return `<div class="${cls}">${done ? '✓' : '○'} ${s.name}</div>`;
   });
-  items.push(`<div class="${world.surveyCount >= 6 ? 'next' : ''}">${world.surveyCount >= 6 ? '➤' : '○'} DOCK AT HELIX GATE — sell, refuel, file the survey</div>`);
+  items.push(`<div class="${world.surveyCount >= 5 ? 'next' : ''}">${world.surveyCount >= 5 ? '➤' : '○'} DOCK AT DAWN RELAY — sell, refuel, file the survey</div>`);
   el.innerHTML = items.join('');
 }
 function renderLog() {
@@ -51,35 +52,42 @@ function renderHud() {
   $('h-fuel').textContent = `${Math.round(world.fuel)}%`;
   $('h-hull').textContent = `${Math.round(world.hull)}%`;
   $('pill-hull').classList.toggle('warn', world.hull < 35);
+  $('h-temp').textContent = `${Math.round(world.temp)}°`;
+  $('pill-temp').classList.toggle('warn', !world.inBand);
+  $('pill-temp').classList.toggle('cold', world.inBand && world.temp < 25);
   $('h-cargo').textContent = `${world.cargoTotal} / ${CONFIG.cargoCap}`;
   $('h-credits').textContent = world.credits;
-  $('h-survey').textContent = `${world.surveyCount} / 6`;
+  $('h-survey').textContent = `${world.surveyCount} / 5`;
   renderObjectives();
   renderLog();
   if (world.message && performance.now() < world.messageUntil) toast(world.message);
-  if (world.surveyCount > lastSurvey) { sfx.scan(); lastSurvey = world.surveyCount; if (world.surveyCount === 6) toast('All 6 sites charted — dock at Helix Gate!'); }
+  if (world.surveyCount > lastSurvey) { sfx.scan(); lastSurvey = world.surveyCount; if (world.surveyCount === 5) toast('All 5 sites charted — dock at Dawn Relay!'); }
   if (world.hull < lastHull - 8) { sfx.alarm(); lastHull = world.hull; }
 }
 function renderMap() {
   const cv = $('map'), g = cv.getContext('2d');
-  const W = cv.width, C = W / 2, k = C / 260;
+  const W = cv.width, C = W / 2, k = C / 200;
   g.clearRect(0, 0, W, W);
   g.fillStyle = 'rgba(3,8,22,0.85)'; g.fillRect(0, 0, W, W);
+  // Meridian: night half on top, day half at the bottom, band across the middle.
+  const R = 195 * k;
+  g.save();
+  g.beginPath(); g.arc(C, C, R, 0, Math.PI * 2); g.clip();
+  g.fillStyle = '#0a1230'; g.fillRect(C - R, C - R, R * 2, R * 2);
+  g.fillStyle = '#c64a12'; g.fillRect(C - R, C, R * 2, R);
+  g.fillStyle = 'rgba(110,215,255,0.9)'; g.fillRect(C - R, C - 2, R * 2, 4);
+  g.restore();
   g.strokeStyle = 'rgba(90,140,220,0.5)';
-  for (const s of CONFIG.sites) {
-    if (s.dist === 0) continue;
-    g.beginPath(); g.arc(C, C, s.dist * k, 0, Math.PI * 2); g.stroke();
-  }
-  g.fillStyle = '#ffd76a'; g.beginPath(); g.arc(C, C, 4, 0, Math.PI * 2); g.fill(); // sun
+  g.beginPath(); g.arc(C, C, R, 0, Math.PI * 2); g.stroke();
   for (const s of world.sites) {
     const x = C + s.x * k, y = C + s.z * k;
     g.fillStyle = world.surveyed.has(s.id) ? '#7dff9e' : '#cfe6ff';
-    g.beginPath(); g.arc(x, y, s.id === 'gate' ? 5 : 3.5, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(x, y, s.id === 'relay' ? 5 : 3.5, 0, Math.PI * 2); g.fill();
   }
   const sx = C + world.ship.x * k, sy = C + world.ship.z * k;
   g.save(); g.translate(sx, sy); g.rotate(-world.ship.heading);
   g.fillStyle = '#ff9d2e'; g.beginPath(); g.moveTo(7, 0); g.lineTo(-5, -4.5); g.lineTo(-5, 4.5); g.closePath(); g.fill(); g.restore();
-  g.fillStyle = '#9fb8dd'; g.font = '10px Verdana'; g.fillText('KEPLER-442 SYSTEM', 6, 12);
+  g.fillStyle = '#9fb8dd'; g.font = '10px Verdana'; g.fillText('MERIDIAN — TERMINATOR', 6, 12);
   if (world.nearSite) { g.fillStyle = '#ffd76a'; g.fillText('NEAR: ' + world.nearSite.name, 6, W - 8); }
 }
 
@@ -87,7 +95,7 @@ function showEnd() {
   shownEnd = true;
   $('end-title').textContent = world.won ? 'SURVEY COMPLETE' : 'SHIFT OVER';
   $('end-text').textContent = world.reason;
-  $('end-score').textContent = `SCORE ${world.score()}  ·  SURVEY ${world.surveyCount}/6  ·  CREDITS ${world.credits}  ·  HULL ${Math.round(world.hull)}%`;
+  $('end-score').textContent = `SCORE ${world.score()}  ·  SURVEY ${world.surveyCount}/5  ·  CREDITS ${world.credits}  ·  HULL ${Math.round(world.hull)}%`;
   $('endcard').style.display = 'flex';
   if (world.won) sfx.win();
 }
@@ -125,13 +133,13 @@ function frame(now) {
 }
 
 // Boot: shot presets jump straight to a late, readable state for screenshots;
-// normal play opens with the title banner over the live system.
+// normal play opens with the title banner over the live band.
 if (shotMode) {
   applyShot(shotMode, world, scene);
-  if (shotMode === 'start') showBanner('HELIX GATE', 'The last survey of Kepler-442 — six sites, one shift, home before the gate goes dark.', 'PILOT MARA VOSS · FREIGHTER KESTREL');
-  if (shotMode === 'end') { world.end(true, 'All six sites charted with time to spare. The last survey of Helix Gate is filed — and Mara Voss flies home.'); showEnd(); }
+  if (shotMode === 'start') showBanner('TIDELOCK', 'Five sites on the twilight band. Home before Asha’s flare season.', 'PILOT ILYA KADE · SURVEY SKIFF LARK');
+  if (shotMode === 'end') { world.end(true, 'All five sites charted with time to spare. The last survey of Meridian is filed — and Ilya Kade flies home along the band.'); showEnd(); }
 } else {
-  showBanner('HELIX GATE', 'The last survey of Kepler-442 — six sites, one shift, home before the gate goes dark.', 'CLICK A SITE TO FLY THERE · PRESS E TO SCAN');
+  showBanner('TIDELOCK', 'Five sites on the twilight band. Home before Asha’s flare season.', 'CLICK A SITE TO FLY THERE · PRESS E TO SCAN · STAY IN THE BAND');
   bannerUntil = performance.now() + 5200;
 }
 renderHud();

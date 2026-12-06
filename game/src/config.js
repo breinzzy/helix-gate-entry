@@ -1,32 +1,36 @@
-// HELIX GATE — The Last Survey. Static config: the Kepler-442 system, the
-// contract, and the numbers the judge reads on screen (resources, log, timer).
+// TIDELOCK — Ride the Edge of Meridian. Static config: the planet Meridian,
+// the contract, and the numbers the judge reads on screen (resources, log,
+// timer, temperature). Meridian is tidally locked to the star Asha: the day
+// side (z > 0) burns, the night side (z < 0) freezes, and the twilight band
+// (|z| <= 14) is the only corridor a ship can survive. All six sites sit on
+// that band, spread along x; the ship's temperature is 50 + z * 2.2.
 export const CONFIG = {
   // One in-fiction shift: 12 ship-minutes, shown as a countdown clock.
   shiftSeconds: 720,
   cargoCap: 120,
   fuelMax: 100,
   hullMax: 100,
-  // Credits per unit sold at Helix Gate.
-  prices: { titanium: 14, ice: 9, helium: 22, data: 30 },
-  // Sites worth reaching. angle = orbit position, dist = orbit radius (scene units).
+  // The band: half-width in scene units; outside it the hull takes damage.
+  bandHalfWidth: 14,
+  // Credits per unit sold at Dawn Relay.
+  prices: { salvage: 14, ice: 9, charge: 22, data: 30 },
+  // Sites worth reaching, all on the terminator band (explicit x/z).
   sites: [
-    { id: 'gate',   name: 'HELIX GATE STATION', kind: 'station', color: 0x8fd0ff, dist: 0,   angle: 0,    size: 6,  yield: null,      blurb: 'Home. Refuel, sell cargo, end the shift.' },
-    { id: 'b442',   name: 'KEPLER-442b · OCEAN WORLD', kind: 'planet', color: 0x2e86ff, dist: 95,  angle: 0.6,  size: 11, yield: 'ice',     blurb: 'A blue ocean world. Ice shelves the size of continents.' },
-    { id: 'c442',   name: 'KEPLER-442c · EMBER WORLD', kind: 'planet', color: 0xff7a2e, dist: 150, angle: 2.4,  size: 9,  yield: 'titanium', blurb: 'A scorched ember world. Titanium veins glow in the canyons.' },
-    { id: 'd442',   name: 'KEPLER-442d · FROST MOON', kind: 'planet', color: 0xcfe8ff, dist: 205, angle: 4.2,  size: 7,  yield: 'ice',     blurb: 'A frost moon that never sees its sun. Pure water ice.' },
-    { id: 'belt',   name: 'THE SHATTERED BELT', kind: 'belt', color: 0xb8a88a, dist: 125, angle: 5.3,  size: 5,  yield: 'titanium', blurb: 'A shattered planet. Ore drifts where a world used to be.' },
-    { id: 'derelict', name: 'DERELICT “LONG NIGHT”', kind: 'derelict', color: 0x9fe8a8, dist: 175, angle: 1.3,  size: 5,  yield: 'data',    blurb: 'A silent colony ship, adrift 40 years. Its black box survives.' },
-    { id: 'anomaly', name: 'THE WHISPER ANOMALY', kind: 'anomaly', color: 0xd07dff, dist: 235, angle: 3.4,  size: 6,  yield: 'helium',  blurb: 'A violet rift that hums in prime numbers. Helium-3 vents.' },
+    { id: 'relay',    name: 'DAWN RELAY', kind: 'station', color: 0x8fd0ff, x: -170, z: 0,   size: 6,  yield: null,     blurb: 'Home. Refuel, sell cargo, end the shift.' },
+    { id: 'wreck',    name: 'FROSTBITE WRECK', kind: 'derelict', color: 0x9fe8a8, x: -102, z: -6,  size: 5,  yield: 'salvage', blurb: 'A survey skiff, frozen solid on the night edge. Her hold is intact.' },
+    { id: 'vent',     name: 'EMBER VENT', kind: 'vent', color: 0xff7a2e, x: -34,  z: 8,   size: 5,  yield: 'charge',  blurb: 'A solar vent on the day edge. Charge drinks straight from Asha.' },
+    { id: 'shadow',   name: 'THE LONG SHADOW', kind: 'anomaly', color: 0xd07dff, x: 34,   z: -4,  size: 6,  yield: 'data',    blurb: 'Something in the twilight hums back when you ping it. It knows the old charts.' },
+    { id: 'glacier',  name: 'GLACIER HARVEST', kind: 'glacier', color: 0xcfe8ff, x: 102,  z: -10, size: 8,  yield: 'ice',     blurb: 'A crawling glacier on the night edge. Pure water ice, a metre down.' },
+    { id: 'terminus', name: 'TERMINUS ARRAY', kind: 'station', color: 0xffd76a, x: 170,  z: 2,   size: 5,  yield: 'charge',  blurb: 'The last listening post before the dark. Its panels still track the sun.' },
   ],
   logLines: {
-    b442: 'KEPLER-442b — ocean world, 41% water ice. “An ocean with no shore. We could fill a hundred tankers here.” — M. Voss',
-    c442: 'KEPLER-442c — ember world, titanium veins in the canyons. Surface 612°C. “The canyons glow like a forge at midnight.”',
-    d442: 'KEPLER-442d — frost moon, pure water ice under grey dust. “Cold enough to freeze a scream. The ice is clean.”',
-    belt: 'THE SHATTERED BELT — a planet that broke apart. Ore drifts in the dark. “Somebody’s homeworld, scattered. We take only the loose ore.”',
-    derelict: 'DERELICT “LONG NIGHT” — colony ship, adrift 40 years. Black box recovered: 214 souls, last log “tell them the garden grew”.',
-    anomaly: 'THE WHISPER ANOMALY — a violet rift humming in prime numbers. Helium-3 vents. “It counts. 2, 3, 5, 7… and waits for an answer.”',
-    gate: 'HELIX GATE — home station, last day of service. “Forty years of departures. Tonight we lock the gate behind us.”',
+    relay: 'DAWN RELAY — home on the terminator. “Twelve minutes of twilight, twice a day, and we live in it.” — I. Kade',
+    wreck: 'FROSTBITE WRECK — survey skiff Lark’s sister ship, frozen solid on the night edge. Her hold is intact: salvage, and a log entry — “the band moved on us”.',
+    vent: 'EMBER VENT — a solar vent on the day edge, 41% charge in one pass. “Asha gives it away free. The trick is not melting while you take it.”',
+    shadow: 'THE LONG SHADOW — something in the twilight hums back when pinged. It knows the old charts. “It counted our pings. 2, 3, 5, 7… then answered in ours.”',
+    glacier: 'GLACIER HARVEST — a crawling glacier on the night edge, pure water ice a metre down. “Cold enough to freeze a scream. The ice is clean.”',
+    terminus: 'TERMINUS ARRAY — the last listening post before the dark. Its panels still track the sun. “Somebody built this to outlast the flare season. Somebody was right.”',
   },
-  yieldNames: { titanium: 'Titanium', ice: 'Water Ice', helium: 'Helium-3', data: 'Survey Data' },
-  yieldAmounts: { titanium: 18, ice: 16, helium: 12, data: 8 },
+  yieldNames: { salvage: 'Salvage', ice: 'Water Ice', charge: 'Solar Charge', data: 'Survey Data' },
+  yieldAmounts: { salvage: 18, ice: 16, charge: 12, data: 8 },
 };

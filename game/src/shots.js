@@ -24,56 +24,59 @@ function placeShip(world, siteId, dist, heading) {
 export function applyShot(mode, world, scene) {
   world.log = [];
   if (mode === 'start') {
-    // Opening frame: docked at Helix Gate, whole system ahead, clock full.
-    placeShip(world, 'gate', 26, -0.5);
-    scene.camYaw = 0; scene.camPitch = 0.5; scene.camDist = 42;
+    // Opening frame: docked at Dawn Relay, the whole band ahead, clock full.
+    // camYaw -0.2 swings the relay (and its label) left, clear of the log panel.
+    placeShip(world, 'relay', 26, -0.5);
+    scene.camYaw = -0.2; scene.camPitch = 0.5; scene.camDist = 42;
     return;
   }
   if (mode === 'play') {
-    // Mid-shift: two sites charted, mining the belt, cargo building.
-    surveySite(world, 'b442');
-    surveySite(world, 'belt');
+    // Mid-shift: two sites charted, harvesting the glacier on the night edge,
+    // cargo building, temperature safe in the band.
+    surveySite(world, 'wreck');
+    surveySite(world, 'glacier');
     world.credits = 0; // nothing sold yet — first load still in the hold
     world.fuel = 72; world.timeLeft = 432;
-    world.ship.x = world.siteById('belt').x + 30; world.ship.z = world.siteById('belt').z + 16;
-    world.ship.heading = 2.66; world.ship.speed = 0; // parked, nose at the belt
-    world.nearSite = world.siteById('belt');
-    world.say('+18 Titanium secured from THE SHATTERED BELT');
-    scene.camYaw = 0; scene.camPitch = 0.42; scene.camDist = 30;
+    world.ship.x = world.siteById('glacier').x + 15; world.ship.z = world.siteById('glacier').z + 10;
+    world.ship.heading = 2.76; world.ship.speed = 0; // parked, nose at the glacier
+    world.nearSite = world.siteById('glacier');
+    world.say('+16 Water Ice secured from GLACIER HARVEST');
+    scene.camYaw = 0.4; scene.camPitch = 0.42; scene.camDist = 30;
     return;
   }
   if (mode === 'late') {
-    // Late game (the cover): 5 of 6 charted, hold almost full, clock low,
-    // closing on the last site — the Whisper Anomaly — hull scarred.
-    surveySite(world, 'b442');
-    surveySite(world, 'c442');
-    surveySite(world, 'd442');
-    surveySite(world, 'belt');
-    surveySite(world, 'derelict');
-    // Consistent books: d442 ice (16×9) + belt titanium (18×14) already sold
-    // at the gate = 396 credits; the other three loads are still in the hold.
-    world.cargo = { titanium: 18, ice: 16, helium: 0, data: 8 };
+    // Late game (the cover): 4 of 5 charted, hold carrying charge + data,
+    // clock low, closing on the last site — Terminus Array — hull scarred.
+    surveySite(world, 'wreck');
+    surveySite(world, 'vent');
+    surveySite(world, 'shadow');
+    surveySite(world, 'glacier');
+    // Consistent books: wreck salvage (18×14) + glacier ice (16×9) already
+    // sold at the relay = 396 credits; vent charge + shadow data still in hold.
+    world.cargo = { salvage: 0, ice: 0, charge: 12, data: 8 };
     world.credits = 396;
     world.fuel = 41; world.hull = 78; world.timeLeft = 72;
-    // Parked 18 units out on the approach path, nose at the anomaly: the
-    // chase camera sits off the ship's nose axis, so a close target frames
-    // near-centre while a 40-unit stand-off pushes it to the screen edge.
-    world.ship.x = world.siteById('anomaly').x + 15; world.ship.z = world.siteById('anomaly').z + 10;
-    world.ship.heading = 2.56; world.ship.speed = 0; // parked, nose at the anomaly
-    world.nearSite = world.siteById('anomaly');
+    // Parked ~21 units out on the approach path, nose at the array, INSIDE
+    // the band (z = 10, temp 72°) so the hull is not draining in the shot.
+    // camYaw +0.25 swings the big station right, off the frame edge toward
+    // centre — negative yaw pushed it further left (play shot, round 2).
+    world.ship.x = world.siteById('terminus').x - 20; world.ship.z = world.siteById('terminus').z + 8;
+    world.ship.heading = 0.38; world.ship.speed = 0; // parked, nose at the array
+    world.nearSite = world.siteById('terminus');
     world.autopilot = null;
-    world.say('One site left — THE WHISPER ANOMALY');
-    scene.camYaw = 0; scene.camPitch = 0.38; scene.camDist = 34;
+    world.say('One site left — TERMINUS ARRAY');
+    scene.camYaw = 0.45; scene.camPitch = 0.40; scene.camDist = 34;
     return;
   }
   if (mode === 'end') {
-    // Filed: all six charted, cargo sold at the gate, docked home as it closes.
-    for (const s of CONFIG.sites) if (s.id !== 'gate') surveySite(world, s.id);
-    world.cargo = { titanium: 0, ice: 0, helium: 0, data: 0 };
-    // All six loads sold: 36 Ti×14 + 32 ice×9 + 12 He×22 + 8 data×30 = 1296.
-    world.credits = 1296;
+    // Filed: all five charted, cargo sold at the relay, docked home as the
+    // flare season closes in.
+    for (const s of CONFIG.sites) if (s.id !== 'relay') surveySite(world, s.id);
+    world.cargo = { salvage: 0, ice: 0, charge: 0, data: 0 };
+    // All five loads sold: 18 salvage×14 + 16 ice×9 + 24 charge×22 + 8 data×30 = 1164.
+    world.credits = 1164;
     world.fuel = 100; world.hull = 81; world.timeLeft = 214;
-    placeShip(world, 'gate', 22, -0.5);
+    placeShip(world, 'relay', 22, -0.5);
     scene.camYaw = 0; scene.camPitch = 0.45; scene.camDist = 40;
     return;
   }

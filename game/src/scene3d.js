@@ -1,5 +1,6 @@
-// Three.js scene: star, planets with procedural canvas textures, the belt,
-// Helix Gate station, the derelict, the anomaly, and Mara's ship.
+// Three.js scene: Meridian itself — one giant disc, half burning day side,
+// half frozen night side, split by the glowing terminator band the ship must
+// ride — plus the six sites on that band, and Ilya's skiff Lark.
 // No external assets — every texture is painted on a canvas at load.
 import { CONFIG } from './config.js';
 import { mulberry32 } from './random.js';
@@ -11,19 +12,39 @@ function canvasTexture(w, h, paint) {
   tx.colorSpace = THREE.SRGBColorSpace;
   return tx;
 }
-function planetTexture(base, spots, seed) {
-  const rnd = mulberry32(seed);
-  return canvasTexture(256, 128, (g, w, h) => {
-    g.fillStyle = base; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 90; i++) {
-      g.fillStyle = spots[Math.floor(rnd() * spots.length)];
-      g.globalAlpha = 0.12 + rnd() * 0.25;
-      const x = rnd() * w, y = rnd() * h, r = 4 + rnd() * 26;
-      g.beginPath(); g.ellipse(x, y, r, r * (0.35 + rnd() * 0.5), rnd() * 3, 0, Math.PI * 2); g.fill();
+// Meridian's face, seen from above the terminator: canvas top is the night
+// side (world z < 0), canvas bottom is the day side (world z > 0), and the
+// glowing band runs across the middle (world z = 0).
+function meridianTexture() {
+  const rnd = mulberry32(442);
+  return canvasTexture(1024, 1024, (g, w, h) => {
+    // Night half: deep frozen blue-black with ice flecks.
+    g.fillStyle = '#050a18'; g.fillRect(0, 0, w, h / 2);
+    for (let i = 0; i < 260; i++) {
+      g.fillStyle = rnd() > 0.5 ? '#bfe0ff' : '#7fa8d8';
+      g.globalAlpha = 0.1 + rnd() * 0.3;
+      g.beginPath(); g.arc(rnd() * w, rnd() * h * 0.46, 2 + rnd() * 14, 0, Math.PI * 2); g.fill();
     }
-    g.globalAlpha = 0.25; g.fillStyle = '#ffffff';
-    for (let i = 0; i < 24; i++) { g.fillRect(rnd() * w, rnd() * h, 20 + rnd() * 60, 1.5); }
+    // Day half: burning ember orange with heat shimmer blobs.
+    const day = g.createLinearGradient(0, h / 2, 0, h);
+    day.addColorStop(0, '#ff9d2e'); day.addColorStop(0.45, '#c64a12'); day.addColorStop(1, '#5a1500');
+    g.globalAlpha = 1; g.fillStyle = day; g.fillRect(0, h / 2, w, h / 2);
+    for (let i = 0; i < 130; i++) {
+      g.fillStyle = rnd() > 0.5 ? '#ffd23d' : '#ff5d1e';
+      g.globalAlpha = 0.12 + rnd() * 0.3;
+      const x = rnd() * w, y = h / 2 + rnd() * h / 2;
+      g.beginPath(); g.ellipse(x, y, 8 + rnd() * 46, 4 + rnd() * 18, rnd() * 3, 0, Math.PI * 2); g.fill();
+    }
     g.globalAlpha = 1;
+    // The terminator band: a wide cyan glow with a bright core line.
+    const band = g.createLinearGradient(0, h / 2 - 46, 0, h / 2 + 46);
+    band.addColorStop(0, 'rgba(110,215,255,0)');
+    band.addColorStop(0.35, 'rgba(110,215,255,0.5)');
+    band.addColorStop(0.5, 'rgba(220,245,255,0.95)');
+    band.addColorStop(0.65, 'rgba(110,215,255,0.5)');
+    band.addColorStop(1, 'rgba(110,215,255,0)');
+    g.fillStyle = band; g.fillRect(0, h / 2 - 46, w, 92);
+    g.fillStyle = 'rgba(240,252,255,0.9)'; g.fillRect(0, h / 2 - 3, w, 6);
   });
 }
 function labelSprite(text, color = '#cfe6ff') {
@@ -54,6 +75,7 @@ export class Scene3D {
     this.buildLights();
     this.buildStars();
     this.buildSun();
+    this.buildMeridian();
     this.buildSites();
     this.buildShip();
     this.resize();
@@ -67,8 +89,9 @@ export class Scene3D {
   }
   buildLights() {
     this.scene.add(new THREE.AmbientLight(0x8899bb, 0.75));
-    const sun = new THREE.DirectionalLight(0xfff2cc, 2.2);
-    sun.position.set(-120, 90, 60);
+    // Asha shines from the day side (+z).
+    const sun = new THREE.DirectionalLight(0xffe9c8, 2.2);
+    sun.position.set(60, 120, 220);
     this.scene.add(sun);
   }
   buildStars() {
@@ -98,13 +121,14 @@ export class Scene3D {
     }
   }
   buildSun() {
+    // Asha, the star Meridian is locked to — low over the day side.
     const glow = canvasTexture(128, 128, (c) => {
       const gr = c.createRadialGradient(64, 64, 4, 64, 64, 64);
       gr.addColorStop(0, 'rgba(255,246,200,1)'); gr.addColorStop(0.35, 'rgba(255,200,90,0.85)'); gr.addColorStop(1, 'rgba(255,120,20,0)');
       c.fillStyle = gr; c.fillRect(0, 0, 128, 128);
     });
     const sun = new THREE.Mesh(new THREE.SphereGeometry(16, 32, 24), new THREE.MeshBasicMaterial({ color: 0xfff6c8 }));
-    sun.position.set(-190, 40, -190);
+    sun.position.set(60, 90, 280);
     this.scene.add(sun);
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, transparent: true, depthWrite: false }));
     halo.position.copy(sun.position); halo.scale.set(150, 150, 1);
@@ -112,28 +136,56 @@ export class Scene3D {
     const light = new THREE.PointLight(0xffe9a8, 9000, 900, 1.6);
     light.position.copy(sun.position); this.scene.add(light);
   }
+  buildMeridian() {
+    // The planet's face as a floor: day burns below the band, night freezes above it.
+    const disc = new THREE.Mesh(
+      new THREE.CircleGeometry(195, 72),
+      new THREE.MeshBasicMaterial({ map: meridianTexture() }),
+    );
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.y = -2;
+    this.scene.add(disc);
+    // Glowing band strip along the terminator, plus a bright core line.
+    const strip = new THREE.Mesh(
+      new THREE.PlaneGeometry(390, 26),
+      new THREE.MeshBasicMaterial({ color: 0x6fd7ff, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false }),
+    );
+    strip.rotation.x = -Math.PI / 2; strip.position.y = 0.2; this.scene.add(strip);
+    const core = new THREE.Mesh(
+      new THREE.PlaneGeometry(390, 3.5),
+      new THREE.MeshBasicMaterial({ color: 0xeaf9ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }),
+    );
+    core.rotation.x = -Math.PI / 2; core.position.y = 0.3; this.scene.add(core);
+    // Ice shards scattered on the night side.
+    const rnd = mulberry32(77);
+    const shardGeo = new THREE.TetrahedronGeometry(1, 0);
+    const shardMat = new THREE.MeshStandardMaterial({ color: 0xbfe0ff, roughness: 0.35, metalness: 0.1 });
+    const shards = new THREE.InstancedMesh(shardGeo, shardMat, 140);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < 140; i++) {
+      dummy.position.set(-190 + rnd() * 380, 0.4 + rnd() * 1.6, -180 + rnd() * 155);
+      dummy.scale.setScalar(0.5 + rnd() * 1.9);
+      dummy.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+      dummy.updateMatrix(); shards.setMatrixAt(i, dummy.matrix);
+    }
+    this.scene.add(shards);
+    // Ember motes drifting on the day side.
+    const N = 120, pos = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) {
+      pos[i * 3] = -190 + rnd() * 380;
+      pos[i * 3 + 1] = 0.5 + rnd() * 6;
+      pos[i * 3 + 2] = 24 + rnd() * 155;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    this.scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xff9d2e, size: 1.8, transparent: true, opacity: 0.8 })));
+  }
   buildSites() {
     const world = this.world;
-    const texByKind = {
-      b442: planetTexture('#1b5fd6', ['#0d3f96', '#3fa9ff', '#bfe6ff', '#0a2c66'], 11),
-      c442: planetTexture('#c64a12', ['#ff8a3d', '#7a2400', '#ffd23d', '#5a1500'], 22),
-      d442: planetTexture('#d7e6f2', ['#9db8cc', '#ffffff', '#7d99ad', '#eef6ff'], 33),
-    };
     for (const s of world.sites) {
       const group = new THREE.Group();
       group.position.set(s.x, s.y, s.z);
-      if (s.kind === 'planet') {
-        const m = new THREE.Mesh(new THREE.SphereGeometry(s.size, 40, 28), new THREE.MeshStandardMaterial({ map: texByKind[s.id], roughness: 0.9, metalness: 0.05 }));
-        m.userData.siteId = s.id; group.add(m); this.pickables.push(m);
-        // Orbit ring around the sun (system centre) for readability.
-        const ring = new THREE.Mesh(new THREE.RingGeometry(s.dist - 0.4, s.dist + 0.4, 128), new THREE.MeshBasicMaterial({ color: 0x2a4a7a, side: THREE.DoubleSide, transparent: true, opacity: 0.55 }));
-        ring.rotation.x = -Math.PI / 2; ring.position.set(0, -1.5, 0);
-        this.scene.add(ring);
-        if (s.id === 'b442') { // thin ice ring
-          const ir = new THREE.Mesh(new THREE.RingGeometry(s.size + 2, s.size + 6, 64), new THREE.MeshBasicMaterial({ color: 0x9fd4ff, side: THREE.DoubleSide, transparent: true, opacity: 0.5 }));
-          ir.rotation.x = Math.PI / 2.6; group.add(ir);
-        }
-      } else if (s.kind === 'station') {
+      if (s.kind === 'station') {
         const mat = new THREE.MeshStandardMaterial({ color: 0x8fa8c8, roughness: 0.5, metalness: 0.7 });
         const hub = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 12, 12), mat); hub.rotation.z = Math.PI / 2; group.add(hub);
         const ringM = new THREE.Mesh(new THREE.TorusGeometry(7, 0.9, 10, 40), new THREE.MeshStandardMaterial({ color: 0x5f7ea8, roughness: 0.4, metalness: 0.8 }));
@@ -144,22 +196,6 @@ export class Scene3D {
         beacon.position.set(6.5, 0, 0); beacon.name = 'beacon'; group.add(beacon);
         const hit = new THREE.Mesh(new THREE.SphereGeometry(9, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
         hit.userData.siteId = s.id; group.add(hit); this.pickables.push(hit);
-      } else if (s.kind === 'belt') {
-        const rnd = mulberry32(99);
-        const geo = new THREE.DodecahedronGeometry(1, 0);
-        const mat = new THREE.MeshStandardMaterial({ color: 0x9a8a6a, roughness: 1 });
-        const inst = new THREE.InstancedMesh(geo, mat, 260);
-        const dummy = new THREE.Object3D();
-        for (let i = 0; i < 260; i++) {
-          const a = rnd() * Math.PI * 2, r = 6 + rnd() * 34;
-          dummy.position.set(Math.cos(a) * r, (rnd() - 0.5) * 5, Math.sin(a) * r);
-          dummy.scale.setScalar(0.5 + rnd() * 1.8);
-          dummy.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
-          dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix);
-        }
-        group.add(inst);
-        const hit = new THREE.Mesh(new THREE.SphereGeometry(22, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
-        hit.userData.siteId = s.id; group.add(hit); this.pickables.push(hit);
       } else if (s.kind === 'derelict') {
         const mat = new THREE.MeshStandardMaterial({ color: 0x6a7a72, roughness: 0.85, metalness: 0.4 });
         const hullM = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 16, 10), mat);
@@ -169,17 +205,49 @@ export class Scene3D {
         dish.position.set(-9, 1.5, 0); dish.rotation.z = 1.1; group.add(dish);
         const hit = new THREE.Mesh(new THREE.SphereGeometry(10, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
         hit.userData.siteId = s.id; group.add(hit); this.pickables.push(hit);
+      } else if (s.kind === 'vent') {
+        // A solar vent: dark rock cone with a burning orange throat.
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(5, 7, 12), new THREE.MeshStandardMaterial({ color: 0x3a2a22, roughness: 1 }));
+        cone.position.y = 1; group.add(cone);
+        const throat = new THREE.Mesh(new THREE.SphereGeometry(2.2, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffb03d }));
+        throat.position.y = 4.6; throat.name = 'throat'; group.add(throat);
+        const glowTx = canvasTexture(64, 64, (c) => {
+          const gr = c.createRadialGradient(32, 32, 2, 32, 32, 32);
+          gr.addColorStop(0, 'rgba(255,170,60,0.9)'); gr.addColorStop(1, 'rgba(255,120,20,0)');
+          c.fillStyle = gr; c.fillRect(0, 0, 64, 64);
+        });
+        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTx, transparent: true, depthWrite: false }));
+        glow.position.y = 5; glow.scale.set(16, 16, 1); group.add(glow);
+        const hit = new THREE.Mesh(new THREE.SphereGeometry(9, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
+        hit.userData.siteId = s.id; group.add(hit); this.pickables.push(hit);
       } else if (s.kind === 'anomaly') {
-        const core = new THREE.Mesh(new THREE.SphereGeometry(3.4, 24, 18), new THREE.MeshBasicMaterial({ color: 0xc77dff, transparent: true, opacity: 0.85 }));
-        group.add(core);
+        const coreM = new THREE.Mesh(new THREE.SphereGeometry(3.4, 24, 18), new THREE.MeshBasicMaterial({ color: 0xc77dff, transparent: true, opacity: 0.85 }));
+        group.add(coreM);
         const ringM = new THREE.Mesh(new THREE.TorusGeometry(7, 0.35, 8, 48), new THREE.MeshBasicMaterial({ color: 0xe0aaff, transparent: true, opacity: 0.8 }));
         ringM.name = 'spin'; group.add(ringM);
         const ring2 = new THREE.Mesh(new THREE.TorusGeometry(10, 0.2, 8, 48), new THREE.MeshBasicMaterial({ color: 0x7d4dff, transparent: true, opacity: 0.5 }));
         ring2.rotation.x = Math.PI / 2.4; ring2.name = 'spin2'; group.add(ring2);
         const hit = new THREE.Mesh(new THREE.SphereGeometry(10, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
         hit.userData.siteId = s.id; group.add(hit); this.pickables.push(hit);
+      } else if (s.kind === 'glacier') {
+        // A crawling ice mound on the night edge, ringed with shards.
+        const mound = new THREE.Mesh(new THREE.SphereGeometry(s.size, 32, 20), new THREE.MeshStandardMaterial({ color: 0xcfe8ff, roughness: 0.25, metalness: 0.05 }));
+        mound.scale.set(1, 0.45, 1); mound.position.y = 0.5; group.add(mound);
+        const rnd = mulberry32(55);
+        const shardGeo = new THREE.TetrahedronGeometry(1, 0);
+        const shardMat = new THREE.MeshStandardMaterial({ color: 0xeaf6ff, roughness: 0.3 });
+        for (let i = 0; i < 9; i++) {
+          const sh = new THREE.Mesh(shardGeo, shardMat);
+          const a = rnd() * Math.PI * 2, r = s.size * (0.8 + rnd() * 0.5);
+          sh.position.set(Math.cos(a) * r, 0.8, Math.sin(a) * r);
+          sh.scale.setScalar(0.8 + rnd() * 1.6);
+          sh.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+          group.add(sh);
+        }
+        const hit = new THREE.Mesh(new THREE.SphereGeometry(11, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
+        hit.userData.siteId = s.id; group.add(hit); this.pickables.push(hit);
       }
-      const label = labelSprite(s.name, s.id === 'gate' ? '#ffd76a' : '#cfe6ff');
+      const label = labelSprite(s.name, s.id === 'relay' ? '#ffd76a' : '#cfe6ff');
       label.position.y = s.size + 6;
       label.name = 'siteLabel';
       group.add(label);
@@ -233,7 +301,7 @@ export class Scene3D {
     const cyy = 2 + Math.sin(cp) * camDist + camH * 0.4;
     this.camera.position.lerp(new THREE.Vector3(cx, cyy, cz), Math.min(1, dt * 5));
     this.camera.lookAt(ship.x, 2, ship.z);
-    // Animate: anomaly spins, station beacon pulses, planets turn slowly.
+    // Animate: the shadow spins, station beacons pulse, the vent breathes.
     // Site labels stay readable at any range: their width tracks the camera,
     // and a label whose site projects off-frame stays hidden instead of
     // leaving a stray empty box at the screen edge.
@@ -248,13 +316,14 @@ export class Scene3D {
         label.visible = _v.z < 1 && Math.abs(_v.x) < 0.92 && _v.y > -0.92 && _v.y < 0.92;
       }
     }
-    const an = this.siteMeshes.anomaly;
-    if (an) { const r1 = an.getObjectByName('spin'); if (r1) r1.rotation.z += dt * 0.7; const r2 = an.getObjectByName('spin2'); if (r2) r2.rotation.y += dt * 0.5; }
-    const gate = this.siteMeshes.gate;
-    if (gate) { const b = gate.getObjectByName('beacon'); if (b) b.material.color.setHex(Math.sin(time * 3) > 0 ? 0xffd76a : 0xff5d5d); gate.rotation.y += dt * 0.05; }
-    for (const id of ['b442', 'c442', 'd442']) {
-      const m = this.siteMeshes[id]; if (m) m.children[0].rotation.y += dt * 0.02;
+    const sh = this.siteMeshes.shadow;
+    if (sh) { const r1 = sh.getObjectByName('spin'); if (r1) r1.rotation.z += dt * 0.7; const r2 = sh.getObjectByName('spin2'); if (r2) r2.rotation.y += dt * 0.5; }
+    for (const id of ['relay', 'terminus']) {
+      const st = this.siteMeshes[id];
+      if (st) { const b = st.getObjectByName('beacon'); if (b) b.material.color.setHex(Math.sin(time * 3) > 0 ? 0xffd76a : 0xff5d5d); st.rotation.y += dt * 0.05; }
     }
+    const vent = this.siteMeshes.vent;
+    if (vent) { const t = vent.getObjectByName('throat'); if (t) { const s = 1 + Math.sin(time * 2.4) * 0.12; t.scale.set(s, s, s); } }
     this.renderer.render(this.scene, this.camera);
   }
 }
