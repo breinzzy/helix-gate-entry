@@ -1,15 +1,16 @@
-// TIDELOCK — Ride the Edge of Meridian (Node 22, standard library only): the game is
-// this directory's game/ folder, plain static files a desktop browser loads
-// offline (game/index.html, its ES modules, and the Three.js build vendored
-// under game/lib/, no library from a CDN and no network request), and the
-// program hands it in. It copies game/ and screenshots/ from beside this
-// file to /output and writes /output/dossier.json, the summary the judge
-// reads, with the vendored make.fun library. The game: a 3D space survey —
-// pilot Ilya Kade flies the skiff Lark along Meridian's terminator, the thin
-// twilight band between a burning day side and a frozen night side, charts
-// five sites, harvests salvage, ice, solar charge and survey data, logs every
-// find, and docks home before Asha's flare season begins. Put 3 or 4 PNG or
-// JPEG screenshots in screenshots/ (the first by name is the cover) and run it.
+// LONG NIGHT TOW — Salvage Run in the Shattered Belt (Node 22, standard
+// library only): the game is this directory's game/ folder, plain static
+// files a desktop browser loads offline (game/index.html, its ES modules,
+// and the Three.js build vendored under game/lib/, no library from a CDN
+// and no network request), and the program hands it in. It copies game/
+// and screenshots/ from beside this file to /output and writes
+// /output/dossier.json, the summary the judge reads, with the vendored
+// make.fun library. The game: a 3D space tow — pilot Dara Okafor flies the
+// tug Kestrel-9, dragging the dead freighter LONG NIGHT through the
+// Shattered Belt to Kepler Gate on a tow cable, grappling salvage pods off
+// the lane, dodging rocks, and outrunning a solar storm front. Put 3 or 4
+// PNG or JPEG screenshots in screenshots/ (the first by name is the cover)
+// and run it.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
@@ -60,7 +61,7 @@ try {
 // silent partial copy is never mistaken for a finished entry.
 try {
   const dossierBytes = statSync(join(out, 'dossier.json')).size;
-  console.log(`TIDELOCK handed in: dossier.json ${dossierBytes.toLocaleString('en-US')} bytes in ${out}`);
+  console.log(`LONG NIGHT TOW handed in: dossier.json ${dossierBytes.toLocaleString('en-US')} bytes in ${out}`);
 } catch {
   // buildDossier already reported the refusal above; nothing more to say.
 }
