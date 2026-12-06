@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TIDELOCK — Ride the Edge of Meridian</title>
+<title>LONG NIGHT TOW — Salvage Run in the Shattered Belt</title>
 <style>
   html,body{margin:0;padding:0;height:100%;background:#04060f;overflow:hidden;font-family:"Segoe UI",Verdana,Arial,sans-serif;color:#dfe9ff}
   #c{position:fixed;inset:0;display:block}
@@ -42,30 +42,30 @@
 <body>
 <canvas id="c"></canvas>
 <div class="hud" id="topbar">
-  <span class="title">TIDELOCK <span>// RIDE THE EDGE OF MERIDIAN</span></span>
-  <span class="pill">⏱ FLARE SEASON IN <b id="h-clock">12:00</b></span>
+  <span class="title">LONG NIGHT TOW <span>// SHATTERED BELT</span></span>
+  <span class="pill">⏱ STORM IN <b id="h-clock">12:00</b></span>
+  <span class="pill" id="pill-storm">⛈ STORM <b id="h-storm">90</b> BEHIND</span>
   <span class="pill">⛽ FUEL <b id="h-fuel">100%</b></span>
   <span class="pill" id="pill-hull">🛡 HULL <b id="h-hull">100%</b></span>
-  <span class="pill" id="pill-temp">🌡 TEMP <b id="h-temp">50°</b></span>
-  <span class="pill">📦 CARGO <b id="h-cargo">0 / 120</b></span>
-  <span class="pill">◈ CREDITS <b id="h-credits">0</b></span>
-  <span class="pill">🔭 SURVEY <b id="h-survey">0 / 5</b></span>
+  <span class="pill" id="pill-tether">🔗 TETHER <b id="h-tether">LOCKED</b></span>
+  <span class="pill">◈ SALVAGE <b id="h-salvage">0</b></span>
+  <span class="pill">📦 PODS <b id="h-pods">0 / 3</b></span>
 </div>
 <div class="hud" id="objectives">
-  <h2>◈ SURVEY CONTRACT — LARK</h2>
+  <h2>◈ TOW CONTRACT — KESTREL-9</h2>
   <div id="obj-list"></div>
-  <div style="margin-top:8px;color:#9fb8dd">Pilot <b style="color:#fff">Ilya Kade</b> · one shift on Meridian's terminator. Chart all 5 sites, then dock home — stay in the band.</div>
+  <div style="margin-top:8px;color:#9fb8dd">Pilot <b style="color:#fff">Dara Okafor</b> · one tow, one storm, no second chances. Rocks tear the hull — the storm eats it.</div>
 </div>
 <div class="hud" id="log">
   <h2>▤ SHIP'S LOG — WHAT WAS FOUND</h2>
-  <div id="log-list"><div>— No findings yet. Fly to a marked site and press <b>E</b> to scan.</div></div>
+  <div id="log-list"><div>— No findings yet. Grapple a salvage pod with <b>E</b>, or fly the tow to the gate.</div></div>
 </div>
-<div class="hud" id="hint"><b>W A S D</b> thrust &amp; turn · <b>Mouse</b> drag to look · <b>Click a site</b> autopilot · <b>E</b> scan / mine · <b>Space</b> brake · <b>R</b> restart</div>
+<div class="hud" id="hint"><b>W A S D</b> thrust &amp; turn · <b>Mouse</b> drag to look · <b>Click a pod / gate</b> autopilot · <b>E</b> grapple salvage · <b>Space</b> brake · <b>R</b> restart</div>
 <canvas id="map" width="220" height="220"></canvas>
 <div class="hud" id="banner"><h1 id="banner-h">TIDELOCK</h1><p id="banner-p"></p><div class="sub" id="banner-s"></div></div>
 <div class="hud" id="toast"></div>
 <div id="endcard"><div class="card">
-  <h1 id="end-title">SURVEY COMPLETE</h1>
+  <h1 id="end-title">DOCKED AT KEPLER GATE</h1>
   <p id="end-text"></p>
   <div class="score" id="end-score"></div>
   <button id="end-btn" onclick="location.reload()">FLY AGAIN (R)</button>
